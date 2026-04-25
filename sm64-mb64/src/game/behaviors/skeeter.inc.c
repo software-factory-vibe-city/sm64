@@ -1,0 +1,173 @@
+// skeeter.inc.c
+
+struct SkeeterRelPos {
+    s16 relPosX;
+    s16 relPosZ;
+};
+
+struct ObjectHitbox sSkeeterHitbox = {
+    /* interactType:      */ INTERACT_BOUNCE_TOP,
+    /* downOffset:        */ 20,
+    /* damageOrCoinValue: */ 2,
+    /* health:            */ 0,
+    /* numLootCoins:      */ 3,
+    /* radius:            */ 180,
+    /* height:            */ 100,
+    /* hurtboxRadius:     */ 150,
+    /* hurtboxHeight:     */ 90,
+};
+
+struct SkeeterRelPos sSkeeterRelPositions[] = {
+    { 0xFF7E, 0xFF42 },
+    { 0x0082, 0xFF42 },
+    { 0xFF4C, 0x0082 },
+    { 0x00B4, 0x0082 },
+};
+
+static void skeeter_spawn_waves(void) {
+    s32 i;
+
+    if (o->activeFlags & ACTIVE_FLAG_FAR_AWAY) return;
+
+    for (i = 0; i < 4; i++) {
+        spawn_object_relative_with_scale(0, sSkeeterRelPositions[i].relPosX, 0, sSkeeterRelPositions[i].relPosZ, 0.8f, o,
+                                         MODEL_IDLE_WATER_WAVE, bhvSkeeterWave);
+    }
+}
+
+static void skeeter_act_idle(void) {
+    if (o->oTimer == 0) {
+        o->oSkeeterTargetAngle = o->oAngleToMario + (random_u16() & 0x7FFF) - 0x3FFF;
+    }
+    if (o->oMoveFlags & OBJ_MOVE_MASK_ON_GROUND) {
+        cur_obj_init_animation_with_sound(3);
+        o->oForwardVel = 0.0f;
+
+        if (o->oTimer > o->oSkeeterWaitTime && cur_obj_check_if_near_animation_end()) {
+            o->oAction = SKEETER_ACT_WALK;
+        }
+    } else {
+        cur_obj_init_animation_with_sound(1);
+
+        if (o->oMoveFlags & OBJ_MOVE_AT_WATER_SURFACE) {
+            skeeter_spawn_waves();
+            if (o->oTimer > 60
+                && obj_smooth_turn(&o->oSkeeterAngleVel, &o->oMoveAngleYaw, o->oSkeeterTargetAngle, 0.02f, 5, 50, 200)) {
+                if (o->oSkeeterWaitTime != 0) {
+                    o->oSkeeterWaitTime--;
+                } else if (cur_obj_check_if_near_animation_end()) {
+                    cur_obj_play_sound_2(SOUND_OBJ_WALKING_WATER);
+                    o->oAction = SKEETER_ACT_LUNGE;
+                    o->oForwardVel = 80.0f;
+                    o->oSkeeterAngleVel = 0;
+                }
+            }
+        }
+    }
+}
+
+static void skeeter_act_lunge(void) {
+    if (!(o->oMoveFlags & OBJ_MOVE_AT_WATER_SURFACE)) {
+        o->oAction = SKEETER_ACT_IDLE;
+    } else {
+        skeeter_spawn_waves();
+        cur_obj_init_animation_with_sound(0);
+
+        if (o->oMoveFlags & OBJ_MOVE_HIT_WALL) {
+            o->oMoveAngleYaw = cur_obj_reflect_move_angle_off_wall();
+            o->oForwardVel *= 0.3f;
+            o->oFlags &= ~OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW;
+        }
+
+        if (obj_forward_vel_approach(0.0f, 0.8f) && cur_obj_check_if_at_animation_end()) {
+            o->oMoveAngleYaw = o->oFaceAngleYaw;
+
+            o->oAction = SKEETER_ACT_IDLE;
+            o->oSkeeterWaitTime = random_linear_offset(0, 30);
+            o->oFlags |= OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW;
+        }
+    }
+}
+
+static void skeeter_act_walk(void) {
+    f32 accel;
+
+    if (!(o->oMoveFlags & OBJ_MOVE_MASK_ON_GROUND)) {
+        o->oAction = SKEETER_ACT_IDLE;
+    } else {
+        obj_forward_vel_approach(o->oSkeeterTargetForwardVel, 0.4f);
+        accel = 0.12f * o->oForwardVel;
+
+        cur_obj_init_animation_with_accel_and_sound(2, accel);
+        cur_obj_play_sound_at_anim_range(3, 13, SOUND_OBJ_SKEETER_WALK);
+
+        if (o->oSkeeterTurningAwayFromWall) {
+            o->oSkeeterTurningAwayFromWall = obj_resolve_collisions_and_turn(o->oSkeeterTargetAngle, 0x400);
+        } else {
+            if (o->oDistanceToMario >= 5000.0f) {
+                o->oSkeeterTargetAngle = o->oAngleToMario;
+                o->oSkeeterWaitTime = random_linear_offset(20, 30);
+            }
+
+            o->oSkeeterTurningAwayFromWall = TRUE;
+            if (o->oMoveFlags & OBJ_MOVE_HIT_WALL) {
+                o->oSkeeterTargetAngle = cur_obj_reflect_move_angle_off_wall();
+            } else if (!obj_resolve_object_collisions(&o->oSkeeterTargetAngle)) {
+                o->oSkeeterTurningAwayFromWall = FALSE;
+            }
+
+            if (!(o->oSkeeterTurningAwayFromWall)) {
+                if (o->oDistanceToMario < 1000.0f) {
+                    o->oSkeeterTargetAngle = o->oAngleToMario;
+                    o->oSkeeterTargetForwardVel = 20.0f;
+                } else {
+                    o->oSkeeterTargetForwardVel = 10.0f;
+                    if (o->oSkeeterWaitTime != 0) {
+                        o->oSkeeterWaitTime--;
+                    } else if (cur_obj_check_if_near_animation_end()) {
+                        if (random_u16() & 0x0003) {
+                            o->oSkeeterTargetAngle = obj_random_fixed_turn(0x2000);
+                            o->oSkeeterWaitTime = random_linear_offset(100, 100);
+                        } else {
+                            o->oAction = SKEETER_ACT_IDLE;
+                            o->oSkeeterWaitTime = random_linear_offset(100, 100);
+                        }
+                    }
+                }
+            }
+        }
+
+        cur_obj_rotate_yaw_toward(o->oSkeeterTargetAngle, 0x400);
+    }
+}
+
+void bhv_skeeter_update(void) {
+    o->oDeathSound = SOUND_OBJ_SNUFIT_SKEETER_DEATH;
+    cur_obj_update_floor_and_walls();
+    cur_obj_set_home_if_safe();
+
+    switch (o->oAction) {
+        case SKEETER_ACT_IDLE:
+            skeeter_act_idle();
+            break;
+        case SKEETER_ACT_LUNGE:
+            skeeter_act_lunge();
+            break;
+        case SKEETER_ACT_WALK:
+            skeeter_act_walk();
+            break;
+    }
+
+    obj_check_attacks(&sSkeeterHitbox, o->oAction);
+    cur_obj_move_standard(-78);
+    cur_obj_die_if_on_death_barrier(MB64_STAR_HEIGHT);
+}
+
+void bhv_skeeter_wave_update(void) {
+    if (approach_f32_ptr(&o->header.gfx.scale[0], 0.0f, 0.3f)) {
+        obj_mark_for_deletion(o);
+    }
+
+    cur_obj_scale(o->header.gfx.scale[0]);
+    o->oAnimState = gGlobalTimer / 6;
+}
