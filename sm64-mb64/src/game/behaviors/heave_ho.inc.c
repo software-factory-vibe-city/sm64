@@ -1,0 +1,165 @@
+// heave_ho.inc.c
+
+s16 sHeaveHoTimings[][2] = {
+    {  30, 0 },
+    {  42, 1 },
+    {  52, 0 },
+    {  64, 1 },
+    {  74, 0 },
+    {  86, 1 },
+    {  96, 0 },
+    { 108, 1 },
+    { 118, 0 },
+    {  -1, 0 },
+};
+
+void bhv_heave_ho_throw_mario_loop(void) {
+    o->oParentRelativePosX = 200.0f;
+    o->oParentRelativePosY = -50.0f;
+    o->oParentRelativePosZ = 0.0f;
+
+    o->oMoveAngleYaw = o->parentObj->oMoveAngleYaw;
+    switch (o->parentObj->oHeaveHoThrowState) {
+        case 0:
+            break;
+        case 1:
+            break;
+        case 2:
+            cur_obj_play_sound_2(SOUND_OBJ_HEAVEHO_TOSSED);
+            gMarioObject->oInteractStatus |= INT_STATUS_MARIO_THROWN_BY_OBJ;
+            gMarioStates[0].forwardVel = -45.0f;
+            gMarioStates[0].vel[1] = 95.0f;
+            o->parentObj->oHeaveHoThrowState = 0;
+            break;
+    }
+}
+
+// Winding
+void heave_ho_act_1(void) {
+    s32 i = 0;
+
+    o->oForwardVel = 0.0f;
+    cur_obj_reverse_animation();
+
+    while (TRUE) {
+        if (sHeaveHoTimings[i][0] == -1) {
+            if (o->oDistanceToMario < 2000.f) {
+                o->oAction = 2;
+            } else {
+                o->oTimer = 0;
+            }
+            break;
+        }
+
+        if (o->oTimer < sHeaveHoTimings[i][0]) {
+            cur_obj_init_animation_with_accel_and_sound(2, sHeaveHoTimings[i][1]);
+            break;
+        }
+
+        i++;
+    }
+}
+
+// Moving
+void heave_ho_act_2(void) {
+    if (o->oDistanceToMario > 2100.0f && o->oTimer < 150) {
+        o->oTimer = 150;
+    }
+    if (o->oTimer > 150) {
+        o->oHeaveHoTimedSpeed = (302 - o->oTimer) / 152.0f;
+        if (o->oHeaveHoTimedSpeed < 0.1f) {
+            o->oHeaveHoTimedSpeed = 0.1f;
+            o->oAction = 1;
+        }
+    } else {
+        o->oHeaveHoTimedSpeed = 1.0f;
+    }
+
+    cur_obj_init_animation_with_accel_and_sound(0, o->oHeaveHoTimedSpeed);
+
+    o->oForwardVel = o->oHeaveHoTimedSpeed * 10.0f;
+    s16 angleVel = o->oHeaveHoTimedSpeed * 0x400;
+    o->oMoveAngleYaw = approach_s16_symmetric(o->oMoveAngleYaw, o->oAngleToMario, angleVel);
+}
+
+// Throwing
+void heave_ho_act_3(void) {
+    o->oForwardVel = 0.0f;
+
+    if (o->oTimer == 0) {
+        o->oHeaveHoThrowState = 2;
+    }
+
+    if (o->oTimer == 1) {
+        cur_obj_init_animation_with_accel_and_sound(1, 1.0f);
+        o->numCollidedObjs = 20;
+    }
+
+    if (cur_obj_check_if_near_animation_end()) {
+        o->oAction = 1;
+    }
+}
+
+void heave_ho_act_0(void) {
+    cur_obj_become_tangible();
+    cur_obj_unhide();
+    o->oAction = 1;
+}
+
+ObjActionFunc sHeaveHoActions[] = {
+    heave_ho_act_0,
+    heave_ho_act_1,
+    heave_ho_act_2,
+    heave_ho_act_3,
+};
+
+void heave_ho_move(void) {
+    if (o->oAction != OBJ_ACT_LAVA_DEATH) {
+        cur_obj_update_floor_and_walls();
+        cur_obj_set_home_if_safe();
+        cur_obj_call_action_function(sHeaveHoActions);
+        cur_obj_move_standard(-78);
+    } else {
+        if (obj_lava_death()) {
+            cur_obj_drop_imbued_object_lava(MB64_STAR_HEIGHT);
+        }
+    }
+
+    if (is_cur_obj_interact_with_lava(0)) {
+        o->oAction = OBJ_ACT_LAVA_DEATH;
+        cur_obj_become_intangible();
+    }
+
+    if (o->oForwardVel > 3.0f) {
+        cur_obj_play_sound_1(SOUND_AIR_HEAVEHO_MOVE);
+    }
+
+    if (o->oInteractStatus & INT_STATUS_GRABBED_MARIO) {
+        o->oInteractStatus = INT_STATUS_NONE;
+        o->oHeaveHoThrowState = 1;
+        o->oAction = 3;
+    }
+}
+
+void bhv_heave_ho_loop(void) {
+    cur_obj_scale(2.0f);
+
+    switch (o->oHeldState) {
+        case HELD_FREE:
+            heave_ho_move();
+            break;
+        case HELD_HELD:
+            cur_obj_unrender_set_action_and_anim(0, 0);
+            break;
+        case HELD_THROWN:
+            cur_obj_get_dropped();
+            break;
+        case HELD_DROPPED:
+            cur_obj_get_dropped();
+            break;
+    }
+
+    cur_obj_die_if_on_death_barrier(MB64_STAR_HEIGHT);
+
+    o->oInteractStatus = INT_STATUS_NONE;
+}
