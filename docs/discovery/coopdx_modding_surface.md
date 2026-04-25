@@ -28,12 +28,12 @@ DynOS is coopdx's system for dynamically loading assets at runtime without patch
 
 | Capability | Status | Notes |
 |---|---|---|
-| Custom geometry (display lists) | ⚠️ Investigate | Likely supported via DynOS geo format; ceiling unknown |
-| Custom collision data | ⚠️ Investigate | Needs source verification |
-| Custom textures/texture atlases | ⚠️ Investigate | Supported for sprites; full-texture loading TBD |
-| Custom object spawn lists | ✅ Likely | coopdx uses object spawn lists in level data |
-| Custom behavior scripts | ⚠️ Investigate | bhvScript support varies |
-| Custom level backgrounds/skyboxes | ⚠️ Investigate | Prior researcher hit skybox paint failure |
+| Custom geometry (display lists) | ✅ Yes | Via `.geo.bin` files in DynOS packs or ModFS; loaded with `smlua_model_util_get_id(uri)` |
+| Custom collision data | ✅ Yes | Via `.col` files; loaded with `smlua_collision_util_get(uri)` |
+| Custom textures/texture atlases | ✅ Yes | `.tex` and `.png` formats; loaded with `get_texture_info(uri)` |
+| Custom object spawn lists | ✅ Yes | coopdx spawn system, supported by Lua spawn functions |
+| Custom behavior scripts | ⚠️ Partial | `.bhv` files supported in ModFS; behavior registration via SMLua needs verification |
+| Custom level backgrounds/skyboxes | ⚠️ Needs source verification | Prior researcher hit skybox paint failure |
 
 ## Lua API / Mod System
 
@@ -43,21 +43,16 @@ coopdx exposes a **Lua scripting API** that mods can use for:
 - Modifying level state at runtime
 - Hooking into game events
 
-> ⚠️ **Key open question** (from scratchpad Phase 1 open questions): Does coopdx's Lua/DynOS surface let mods define **arbitrary custom geometry and collision** at load time?
-
-- **If yes**: Strategy B can emit everything as a mod without touching coopdx source.
-- **If no**: Strategy B needs a small native coopdx patch to support full custom geometry, which shifts the calculus (vanilla coopdx compatibility vs. richer output).
-
-This is the single most important open question to resolve in the annotation phase.
+> **Key open question resolved**: Does coopdx's Lua/DynOS surface let mods define **arbitrary custom geometry and collision** at load time? **YES.** The ModFS system and DynOS pack format support custom geometry (`.geo.bin`), collision (`.col`), and textures (`.tex`/`.png`) loaded at mod-load time. The full pipeline: `.geo.bin` binary display list → ModFS URI → `smlua_model_util_get_id(uri)` → model ID → spawn via Lua. Evidence: `dynos/packs/Coop Cafe Pipe/` contains `warp_pipe_geo.bin` and `burn_smoke_geo.bin`. Collision: `smlua_collision_util_get(uri)` loads `.col` files.
 
 ## Lua Ceilings and Constraints
 
-Based on the codebase structure (pending source confirmation):
+Based on source verification:
 
-- Lua can likely spawn objects and manipulate game state, but is unlikely to define raw GPU geometry buffers
-- Full custom geometry (vertices, normals, UVs, indices) probably requires DynOS/native code, not Lua alone
-- Collision data may be loadable via DynOS but the API surface needs source verification
-- Behavior scripts (bhvScript) may be partially supported through DynOS's behavior registration
+- Lua can spawn objects and manipulate game state, and also load custom geometry via ModFS URIs (`smlua_model_util_get_id`) and collision data via `smlua_collision_util_get`
+- Full custom geometry pipeline is confirmed: `.geo.bin` binary display lists loaded via ModFS URI → model ID → spawn
+- Collision data is loadable via DynOS `.col` files + `smlua_collision_util_get()`
+- Behavior scripts (bhvScript) may be partially supported through DynOS's behavior registration — awaiting coopdx annotation for confirmation
 
 ## Mod Load Time vs. Patch Time
 
@@ -65,24 +60,34 @@ coopdx distinguishes between:
 - **Mod-load time**: What can be done by placing files in the mods directory without recompiling coopdx
 - **Patch time**: What requires modifying coopdx source and rebuilding
 
-Strategy B targets mod-load time. If full custom geometry support isn't available at mod-load time, the calculus shifts toward either:
-1. A minimal coopdx patch that exposes a custom geometry loader
-2. Reconsidering whether Strategy B can meet the user's vanilla-coopdx constraint
+Strategy B targets mod-load time. The key open question is resolved: full custom geometry and collision support are available at mod-load time through DynOS + ModFS. Strategy B can emit a coopdx mod without touching coopdx source.
 
-> See [`sm64ex-coop-notes-and-annotations.md`](sm64ex-coop-notes-and-annotations.md) (pending) for the full DynOS API surface, Lua function signatures, and exact mod-load-time capabilities.
+## File Formats Reference
 
-## Critical Unknowns (TODO: verify against source)
+coopdx mods use the following file formats (confirmed from source):
 
-- [ ] DynOS API: can mods define arbitrary custom geometry at load time?
-- [ ] DynOS API: can mods define custom collision data at load time?
-- [ ] Lua API ceiling: what geometry/collision operations are available in Lua vs. native code?
-- [ ] Does coopdx have a behavior registration system for custom bhvScript?
-- [ ] What is the mod discovery/loading entry point (folder naming convention, manifest file)?
+| Format | Extension | Purpose |
+|---|---|---|
+| Level entry | `.lvl` | Defines level entry point, references geo/collision assets |
+| Geometry | `.geo.bin` | Raw display list binary (PC GPU format) |
+| Collision | `.col` | Collision surface data |
+| Textures | `.tex` / `.png` | Texture data |
+| Behavior | `.bhv` | Behavior script data |
+| Audio | `.m64` / `.aiff` / `.mp3` / `.ogg` | Audio sequences and streams |
+| ModFS | `.modfs` | Sandboxed ZIP file system (32 MB max, 512 files) |
+
+## Critical Unknowns
+
+- [x] **DynOS API: can mods define arbitrary custom geometry at load time?** — RESOLVED: Yes, via `.geo.bin` files in DynOS packs or ModFS; loaded with `smlua_model_util_get_id(MOD_FS_URI_FORMAT, modPath, filename)`.
+- [x] **DynOS API: can mods define custom collision data at load time?** — RESOLVED: Yes, via `.col` files; loaded with `smlua_collision_util_get(uri)`.
+- [ ] Lua API ceiling: what geometry/collision operations are available in Lua vs. native code? (partially resolved above; detailed API surface awaiting coopdx annotation)
+- [ ] Does coopdx have a behavior registration system for custom bhvScript? (awaiting coopdx annotation)
+- [ ] What is the mod discovery/loading entry point (folder naming convention, manifest file)? (awaiting coopdx annotation)
 
 ## Relation to Strategy B Converter
 
 The converter's output must be a valid coopdx level mod. The converter's success depends on:
-1. Whether DynOS can receive custom geometry (the primary unknown)
-2. How object spawn lists map from MB64's format to coopdx's spawn format
-3. Whether custom behaviors can be registered without coopdx patches
-4. How texture/theme data is loaded into coopdx's texture system
+1. ✅ Whether DynOS can receive custom geometry — **RESOLVED: YES** via `.geo.bin` + ModFS
+2. How object spawn lists map from MB64's format to coopdx's spawn format (partially resolved: Lua spawn functions, `.lvl` entry files)
+3. Whether custom behaviors can be registered without coopdx patches (awaiting coopdx annotation)
+4. How texture/theme data is loaded into coopdx's texture system (`.tex`/`.png` via `get_texture_info`)
