@@ -6,7 +6,7 @@ This document describes the structure and content of a minimal, hand-authored SM
 
 Strategy B produces a **coopdx-loadable level mod** from a `.mb64` file. The mod consists of geometry data, collision data, texture/theme assets, and object spawn lists that coopdx's mod system can load without patching the base game.
 
-A level mod is structured as a **drop-in folder** placed in coopdx's `mods/` directory. See [`sm64ex-coop-notes-and-annotations.md`](sm64ex-coop-notes-and-annotations.md) (pending) for the exact folder layout, asset loader entry points, and DynOS pack format details.
+A level mod is structured as a **drop-in folder** placed in coopdx's `mods/` directory. See [`sm64ex-coop-notes-and-annotations.md`](sm64ex-coop-notes-and-annotations.md) for the exact folder layout, asset loader entry points, and DynOS pack format details.
 
 ## Minimal Mod Structure
 
@@ -65,7 +65,7 @@ local uri = string.format(MOD_FS_URI_FORMAT, modFs.modPath, "custom_collision.co
 local COL_CUSTOM = smlua_collision_util_get(uri)
 ```
 
-See [`sm64ex-coop-notes-and-annotations.md`](sm64ex-coop-notes-and-annotations.md) (pending) for the full loader entry points, DynOS pack format, and Lua-onLoad API.
+See [`sm64ex-coop-notes-and-annotations.md`](sm64ex-coop-notes-and-annotations.md) for the full loader entry points, DynOS pack format, and Lua-onLoad API.
 
 ## Critical Unknowns
 

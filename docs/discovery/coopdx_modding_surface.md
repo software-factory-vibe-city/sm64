@@ -20,7 +20,7 @@ This matters because:
 - Many stock sm64 data structures are still present but may have diverged
 - coopdx has its own level mod loading system separate from stock sm64
 
-> See [`sm64ex-coop-notes-and-annotations.md`](sm64ex-coop-notes-and-annotations.md) (pending) for the full file layout, build system, and source-level documentation of all modding APIs.
+> See [`sm64ex-coop-notes-and-annotations.md`](sm64ex-coop-notes-and-annotations.md) for the full file layout, build system, and source-level documentation of all modding APIs.
 
 ## DynOS — Dynamic Asset Loading System
 
