@@ -1,0 +1,11 @@
+- [ ] Create docs/discovery/sm64ex-coop-notes-and-annotations.md with comprehensive content covering all 7 sections
+- [ ] Section 1: File layout — top-level dirs, src/pc/, data/, mods/, build system with specific paths
+- [ ] Section 2: DynOS system — binary format handling, asset loading pipeline (dynos_add_*), .lvl/.col/.bhv/.bin loading
+- [ ] Section 3: Lua API surface — level_register, model loading, collision loading, object spawning, hook system, ModFS with function signatures
+- [ ] Section 4: Mod activation flow — mod_activate() through file scanning and DynOS asset loading
+- [ ] Section 5: Object/behavior registration — .bhv format support, hook_behavior() Lua function, custom behavior hooking
+- [ ] Section 6: Divergence from stock sm64 — PC renderer, DynOS C++ layer, Lua mod system, multiplayer netcode, custom level loading
+- [ ] Section 7: Arena mod reference — mods/arena/ as working example
+- [ ] Verify document is at least 500 lines
+- [ ] Remove '(pending)' from 3 references across 2 docs: coopdx_modding_surface.md (1 ref), coopdx_minimal_mod.md (2 refs)
+- [ ] Note: coopdx-lvl-format-spec.md has no '(pending)' references to the annotations doc
